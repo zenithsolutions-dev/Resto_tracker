@@ -1,0 +1,9 @@
+{
+  "name": "resto-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Multi-tenant restaurant inventory PWA",
+  "scripts": {
+    "build": "node build.mjs"
+  }
+}

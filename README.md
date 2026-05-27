@@ -41,18 +41,37 @@ to lock everything down, enable [Vercel Deployment Protection][dp] on top.
 - Creates tables, RLS policies, realtime, and seeds Milano Pizzeria with the 6 default categories
 
 ### 3. Wire the frontend
-- Supabase → **Settings → API**, copy:
-  - **Project URL** (e.g. `https://abcxyz.supabase.co`)
-  - **anon public** key (long `eyJ...` string)
-- Edit `config.js`, paste both, save
-- `DEFAULT_RESTAURANT` is set to `milano-pizzeria`; set to `null` to show the picker
-- Commit + push — Vercel auto-deploys
+
+Supabase → **Settings → API**, copy:
+- **Project URL** (e.g. `https://abcxyz.supabase.co`)
+- **anon public** key (long `eyJ...` string)
+
+**Local dev** — copy the template and edit:
+```powershell
+Copy-Item config.example.js config.js
+# then open config.js and replace REPLACE_ME with your keys
+```
+`config.js` is gitignored — your keys never get committed.
+
+**Vercel deploys** — keys come from env vars at build time. In the Vercel
+dashboard → Project → **Settings → Environment Variables**, add:
+
+| Name | Value |
+|------|-------|
+| `SUPABASE_URL` | your project URL |
+| `SUPABASE_ANON_KEY` | your anon key |
+| `DEFAULT_RESTAURANT` | `milano-pizzeria` (or leave unset to show the picker) |
+
+On every deploy, `build.mjs` writes `config.js` from those env vars.
 
 ### 4. Deploy to Vercel
 ```powershell
 vercel link
 vercel --prod
 ```
+Vercel detects `vercel.json`, runs `node build.mjs`, then deploys the
+static files. If the env vars are missing the build fails loudly — no
+silent broken deploys.
 
 ## Adding items
 
