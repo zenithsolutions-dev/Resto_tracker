@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#16a34a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Resto" />
+  <title>Resto Tracker</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; overscroll-behavior: none; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0a0a0a;
+      color: #fafafa;
+      touch-action: manipulation;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    .screen {
+      max-width: 1024px;
+      margin: 0 auto;
+      padding: 16px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .hidden { display: none !important; }
+
+    /* === Header === */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: baseline; gap: 8px; }
+    .brand-title { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; color: #16a34a; }
+    .brand-sub   { font-size: 12px; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.18em; }
+    .crumb       { font-size: 13px; color: #71717a; }
+    .crumb b     { color: #fafafa; font-weight: 700; }
+    .btn-back {
+      background: #27272a;
+      border: 1px solid #3f3f46;
+      color: #fafafa;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 44px;
+    }
+    .btn-back:active { background: #3f3f46; }
+    .conn-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #71717a;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .conn-dot.live { background: #4ade80; box-shadow: 0 0 6px #4ade80aa; }
+    .conn-label { font-size: 11px; color: #a1a1aa; }
+
+    /* === Cards / list === */
+    .grid {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(2, 1fr);
+    }
+    @media (min-width: 720px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+
+    .card {
+      background: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 14px;
+      padding: 22px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      cursor: pointer;
+      min-height: 130px;
+      transition: transform 80ms ease, border-color 80ms ease;
+    }
+    .card:active { transform: scale(0.98); border-color: #16a34a; }
+    .card-name  { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; color: #fafafa; }
+    .card-meta  { font-size: 12px; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.1em; margin-top: 4px; }
+    .card-badge {
+      align-self: flex-start;
+      margin-top: auto;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #15803d;
+      color: white;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+    .card-badge.zero { background: #27272a; color: #71717a; }
+
+    .restaurant-list { display: flex; flex-direction: column; gap: 10px; }
+    .restaurant-item {
+      background: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 12px;
+      padding: 18px 16px;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .restaurant-item:active { background: #27272a; }
+    .restaurant-item .chev { color: #71717a; font-size: 22px; }
+
+    /* === Item list === */
+    .item-head {
+      display: grid;
+      grid-template-columns: 1fr 90px 90px 90px;
+      gap: 8px;
+      padding: 0 14px;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: #71717a;
+      font-weight: 700;
+    }
+    .item-head > div:not(:first-child) { text-align: center; }
+    @media (max-width: 540px) {
+      .item-head { grid-template-columns: 1fr 64px 64px 64px; gap: 6px; padding: 0 10px; font-size: 9px; }
+    }
+
+    .item-rows { display: flex; flex-direction: column; gap: 6px; }
+    .item-row {
+      display: grid;
+      grid-template-columns: 1fr 90px 90px 90px;
+      gap: 8px;
+      align-items: center;
+      background: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 10px;
+      padding: 10px 14px;
+      min-height: 56px;
+    }
+    @media (max-width: 540px) {
+      .item-row { grid-template-columns: 1fr 64px 64px 64px; gap: 6px; padding: 8px 10px; }
+    }
+    .item-name {
+      font-size: 16px;
+      font-weight: 600;
+      color: #fafafa;
+      line-height: 1.25;
+    }
+    .item-unit { color: #71717a; font-weight: 400; font-size: 12px; margin-left: 6px; }
+
+    .num-input {
+      width: 100%;
+      height: 44px;
+      background: #0a0a0a;
+      color: #fafafa;
+      border: 1px solid #3f3f46;
+      border-radius: 8px;
+      text-align: center;
+      font-size: 18px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      padding: 0 4px;
+    }
+    .num-input:focus {
+      outline: 2px solid #16a34a;
+      border-color: transparent;
+    }
+    .num-input.saving  { border-color: #f59e0b; }
+    .num-input.saved   { border-color: #16a34a; transition: border-color 600ms ease; }
+
+    /* Order field — looks like a big amber readout by default; becomes an
+       input only when tapped. Auto = bold amber. Override = underlined yellow. */
+    .num-input.order {
+      background: transparent;
+      border: 1px solid transparent;
+      color: #f59e0b;
+      font-size: 24px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .num-input.order::placeholder { color: transparent; }
+    .num-input.order.zero     { color: #3f3f46; font-weight: 600; }
+    .num-input.order.override { color: #fde68a; text-decoration: underline dotted; text-underline-offset: 4px; }
+    .num-input.order:focus {
+      background: #0a0a0a;
+      border-color: #16a34a;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: text;
+      outline: none;
+    }
+
+    .order-cell { position: relative; }
+    .order-clear {
+      position: absolute;
+      right: 2px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #3f3f46;
+      color: #d4d4d8;
+      border: 0;
+      font-size: 12px;
+      line-height: 1;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .num-input.order.override ~ .order-clear { display: inline-flex; }
+    .order-clear:active { background: #52525b; }
+
+    .empty {
+      padding: 40px 20px;
+      text-align: center;
+      color: #71717a;
+      background: #18181b;
+      border: 1px dashed #3f3f46;
+      border-radius: 12px;
+    }
+
+    /* === Edit mode === */
+    .btn-edit {
+      background: #27272a;
+      border: 1px solid #3f3f46;
+      color: #fafafa;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 44px;
+    }
+    .btn-edit:active   { background: #3f3f46; }
+    .btn-edit.on       { background: #16a34a; border-color: #15803d; color: white; }
+    .btn-edit.on:active{ background: #15803d; }
+
+    /* Make room for the delete-column when editing */
+    body.edit-mode .item-head,
+    body.edit-mode .item-row {
+      grid-template-columns: 1fr 90px 90px 90px 44px;
+    }
+    @media (max-width: 540px) {
+      body.edit-mode .item-head,
+      body.edit-mode .item-row {
+        grid-template-columns: 1fr 64px 64px 64px 36px;
+      }
+    }
+
+    .item-delete {
+      display: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #7f1d1d;
+      color: white;
+      border: 0;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto;
+      padding: 0;
+      line-height: 1;
+    }
+    body.edit-mode .item-delete { display: inline-flex; }
+    .item-delete:active { background: #991b1b; }
+
+    .item-add {
+      display: none;
+      gap: 8px;
+      background: #0f140f;
+      border: 1px dashed #16a34a;
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 6px;
+      align-items: center;
+    }
+    body.edit-mode .item-add { display: flex; }
+    .item-add .add-name {
+      flex: 1;
+      background: #0a0a0a;
+      color: #fafafa;
+      border: 1px solid #3f3f46;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 15px;
+      min-height: 44px;
+    }
+    .item-add .add-unit {
+      width: 96px;
+      background: #0a0a0a;
+      color: #a1a1aa;
+      border: 1px solid #3f3f46;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      text-align: center;
+      min-height: 44px;
+    }
+    .item-add input:focus { outline: 2px solid #16a34a; border-color: transparent; }
+    .item-add .add-btn {
+      background: #16a34a;
+      color: white;
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      min-height: 44px;
+      letter-spacing: 0.05em;
+    }
+    .item-add .add-btn:active { background: #15803d; }
+    .item-add .add-btn:disabled { background: #3f3f46; cursor: not-allowed; }
+
+    /* === PIN modal === */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal {
+      background: #18181b;
+      border: 1px solid #3f3f46;
+      border-radius: 16px;
+      padding: 26px 22px;
+      width: 100%;
+      max-width: 340px;
+      text-align: center;
+    }
+    .modal h2 {
+      color: #16a34a;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+    .modal .sub {
+      color: #a1a1aa;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      margin-top: 4px;
+    }
+    .pin-input {
+      width: 100%;
+      padding: 16px;
+      font-size: 28px;
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: 0.5em;
+      border: 1px solid #52525b;
+      background: #0a0a0a;
+      color: #fafafa;
+      border-radius: 10px;
+      margin-top: 18px;
+      font-variant-numeric: tabular-nums;
+    }
+    .pin-input:focus { outline: 2px solid #16a34a; border-color: transparent; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 14px; }
+    .modal-actions button {
+      flex: 1;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 44px;
+      border: 0;
+    }
+    .btn-primary   { background: #16a34a; color: white; }
+    .btn-primary:active   { background: #15803d; }
+    .btn-primary:disabled { background: #3f3f46; cursor: not-allowed; }
+    .btn-secondary { background: #3f3f46; color: #fafafa; }
+    .btn-secondary:active { background: #52525b; }
+    .modal .msg { margin-top: 10px; font-size: 13px; min-height: 18px; }
+    .modal .msg.err { color: #f87171; }
+
+    .footer-meta {
+      text-align: center;
+      font-size: 11px;
+      color: #52525b;
+      padding-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root" class="screen">
+    <header>
+      <div class="brand">
+        <span class="brand-title">RESTO</span>
+        <span class="brand-sub">Tracker</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="conn-label"><span class="conn-dot" id="conn-dot"></span><span id="conn-text">…</span></span>
+        <button id="edit-btn" class="btn-edit hidden">Edit</button>
+        <button id="back-btn" class="btn-back hidden">← Back</button>
+      </div>
+    </header>
+
+    <p id="crumb" class="crumb"></p>
+    <div id="view"></div>
+    <p id="footer-meta" class="footer-meta">Loading…</p>
+  </div>
+
+  <!-- ============ Admin PIN modal ============ -->
+  <div id="pin-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h2>Enter Admin PIN</h2>
+      <p class="sub">to add or remove items</p>
+      <input id="pin-input" class="pin-input" type="password" inputmode="numeric"
+             pattern="[0-9]*" maxlength="8" autocomplete="off" />
+      <p id="pin-msg" class="msg"></p>
+      <div class="modal-actions">
+        <button id="pin-cancel" class="btn-secondary">Cancel</button>
+        <button id="pin-submit" class="btn-primary">Unlock</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
+  <script>
+  (async () => {
+    "use strict";
+
+    const cfg = window.RESTO_CONFIG;
+    if (!cfg || cfg.SUPABASE_URL === "REPLACE_ME") {
+      document.body.innerHTML = `
+        <div style="padding:40px;color:#f87171;font-family:system-ui">
+          <h1 style="color:#dc2626">Setup incomplete</h1>
+          <p style="margin-top:12px">Edit <code>config.js</code> with your Supabase URL and anon key.</p>
+        </div>`;
+      return;
+    }
+
+    const sb = supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+
+    const $ = (id) => document.getElementById(id);
+    const view = $("view");
+
+    // ============= Router =============
+    // ?r=<restaurant_id>&c=<category_slug>
+    function params() {
+      const p = new URLSearchParams(location.search);
+      return { r: p.get("r"), c: p.get("c") };
+    }
+    function go(next) {
+      const p = new URLSearchParams(location.search);
+      if (next.r === null) p.delete("r"); else if (next.r !== undefined) p.set("r", next.r);
+      if (next.c === null) p.delete("c"); else if (next.c !== undefined) p.set("c", next.c);
+      const q = p.toString();
+      history.pushState({}, "", q ? "?" + q : location.pathname);
+      render();
+    }
+    window.addEventListener("popstate", render);
+
+    $("back-btn").addEventListener("click", () => {
+      const { r, c } = params();
+      if (c) return go({ c: null });
+      if (r && !cfg.DEFAULT_RESTAURANT) return go({ r: null });
+    });
+
+    // ============= Admin PIN =============
+    let adminPin = sessionStorage.getItem("resto_admin_pin") || null;
+
+    function setEditMode(on) {
+      document.body.classList.toggle("edit-mode", on);
+      $("edit-btn").classList.toggle("on", on);
+      $("edit-btn").textContent = on ? "Done" : "Edit";
+    }
+
+    $("edit-btn").addEventListener("click", () => {
+      const on = !document.body.classList.contains("edit-mode");
+      if (on && !adminPin) { openPinModal(); return; }
+      setEditMode(on);
+    });
+
+    function setEditButton(visible) {
+      $("edit-btn").classList.toggle("hidden", !visible);
+      if (!visible) setEditMode(false);
+    }
+
+    // PIN modal
+    const pinModal = $("pin-modal");
+    const pinInput = $("pin-input");
+    const pinMsg   = $("pin-msg");
+
+    function openPinModal() {
+      pinInput.value = "";
+      pinMsg.textContent = "";
+      pinMsg.className = "msg";
+      pinModal.classList.remove("hidden");
+      setTimeout(() => pinInput.focus(), 50);
+    }
+    function closePinModal() { pinModal.classList.add("hidden"); }
+
+    $("pin-cancel").addEventListener("click", closePinModal);
+
+    async function submitPin() {
+      const entered = pinInput.value.trim();
+      if (!/^\d{3,8}$/.test(entered)) {
+        pinMsg.textContent = "Enter the PIN.";
+        pinMsg.className = "msg err";
+        return;
+      }
+      $("pin-submit").disabled = true;
+      try {
+        const { data, error } = await sb.rpc("verify_pin", { p_pin: entered });
+        if (error) throw error;
+        if (data !== true) {
+          pinMsg.textContent = "Wrong PIN.";
+          pinMsg.className = "msg err";
+          pinInput.value = "";
+          pinInput.focus();
+          return;
+        }
+        adminPin = entered;
+        sessionStorage.setItem("resto_admin_pin", adminPin);
+        closePinModal();
+        setEditMode(true);
+      } catch (err) {
+        pinMsg.textContent = err?.message ?? String(err);
+        pinMsg.className = "msg err";
+      } finally {
+        $("pin-submit").disabled = false;
+      }
+    }
+    $("pin-submit").addEventListener("click", submitPin);
+    pinInput.addEventListener("keydown", (e) => { if (e.key === "Enter") submitPin(); });
+
+    function handleAdminError(err) {
+      const msg = err?.message ?? String(err);
+      if (/Invalid PIN/i.test(msg)) {
+        adminPin = null;
+        sessionStorage.removeItem("resto_admin_pin");
+        setEditMode(false);
+        alert("Admin PIN no longer valid. Enter it again.");
+      } else {
+        alert("Failed: " + msg);
+      }
+    }
+
+    function setConn(live) {
+      $("conn-dot").classList.toggle("live", !!live);
+      $("conn-text").textContent = live ? "Live" : "…";
+    }
+
+    // ============= Restaurant picker =============
+    async function renderRestaurants() {
+      $("back-btn").classList.add("hidden");
+      setEditButton(false);
+      $("crumb").textContent = "";
+      view.innerHTML = `<div class="restaurant-list" id="restaurant-list"></div>`;
+      const list = $("restaurant-list");
+      list.innerHTML = `<div class="empty">Loading…</div>`;
+      const { data, error } = await sb.from("restaurants").select("*").order("name");
+      if (error) { list.innerHTML = `<div class="empty">${error.message}</div>`; return; }
+      if (!data.length) {
+        list.innerHTML = `<div class="empty">No restaurants yet. Add one in the Supabase dashboard.</div>`;
+        return;
+      }
+      list.innerHTML = data.map((r) =>
+        `<div class="restaurant-item" data-id="${r.id}">${escapeHtml(r.name)}<span class="chev">›</span></div>`
+      ).join("");
+      list.querySelectorAll(".restaurant-item").forEach((el) => {
+        el.addEventListener("click", () => go({ r: el.dataset.id, c: null }));
+      });
+      $("footer-meta").textContent = `${data.length} restaurant${data.length === 1 ? "" : "s"}`;
+    }
+
+    // ============= Category grid =============
+    async function renderCategories(restaurantId) {
+      $("back-btn").classList.toggle("hidden", !!cfg.DEFAULT_RESTAURANT);
+      setEditButton(false);
+      const { data: rest } = await sb.from("restaurants").select("name").eq("id", restaurantId).maybeSingle();
+      $("crumb").innerHTML = rest ? `<b>${escapeHtml(rest.name)}</b>` : "";
+      view.innerHTML = `<div class="grid" id="cat-grid"></div>`;
+      const grid = $("cat-grid");
+      grid.innerHTML = `<div class="empty" style="grid-column:1/-1">Loading…</div>`;
+
+      const [{ data: cats, error: ce }, { data: itemRows, error: ie }] = await Promise.all([
+        sb.from("categories")
+          .select("*")
+          .eq("restaurant_id", restaurantId)
+          .order("sort_order"),
+        sb.from("items")
+          .select("category_id, stock(have, must_have, to_order)")
+          .eq("restaurant_id", restaurantId),
+      ]);
+      if (ce) { grid.innerHTML = `<div class="empty" style="grid-column:1/-1">${ce.message}</div>`; return; }
+      if (ie) { grid.innerHTML = `<div class="empty" style="grid-column:1/-1">${ie.message}</div>`; return; }
+
+      // Summary per category: total items + total order quantity
+      const summary = new Map();
+      (itemRows || []).forEach((it) => {
+        const s = summary.get(it.category_id) ?? { items: 0, orderTotal: 0 };
+        s.items += 1;
+        const stock = it.stock?.[0] ?? it.stock ?? {};
+        const have      = toNum(stock.have);
+        const mustHave  = toNum(stock.must_have);
+        const override  = toNum(stock.to_order, null);
+        const order = override != null ? override : Math.max(0, (mustHave ?? 0) - (have ?? 0));
+        s.orderTotal += order;
+        summary.set(it.category_id, s);
+      });
+
+      if (!cats.length) {
+        grid.innerHTML = `<div class="empty" style="grid-column:1/-1">No categories. Add them in the Supabase dashboard.</div>`;
+        return;
+      }
+
+      grid.innerHTML = cats.map((c) => {
+        const s = summary.get(c.id) ?? { items: 0, orderTotal: 0 };
+        const badgeClass = s.orderTotal > 0 ? "card-badge" : "card-badge zero";
+        const badgeText  = s.orderTotal > 0 ? `Order ${fmtNum(s.orderTotal)}` : "Stocked";
+        return `
+          <div class="card" data-slug="${c.slug}">
+            <div class="card-name">${escapeHtml(c.name)}</div>
+            <div class="card-meta">${s.items} item${s.items === 1 ? "" : "s"}</div>
+            <span class="${badgeClass}">${badgeText}</span>
+          </div>`;
+      }).join("");
+      grid.querySelectorAll(".card").forEach((card) => {
+        card.addEventListener("click", () => go({ c: card.dataset.slug }));
+      });
+      $("footer-meta").textContent = `${cats.length} categories`;
+    }
+
+    // ============= Item list (have / must_have / order) =============
+    let stockChannel = null;
+    function unsubscribe() {
+      if (stockChannel) { sb.removeChannel(stockChannel); stockChannel = null; }
+      setConn(false);
+    }
+
+    async function renderItems(restaurantId, categorySlug) {
+      $("back-btn").classList.remove("hidden");
+      setEditButton(true);
+
+      const [{ data: rest }, { data: cat }] = await Promise.all([
+        sb.from("restaurants").select("name").eq("id", restaurantId).maybeSingle(),
+        sb.from("categories").select("*").eq("restaurant_id", restaurantId).eq("slug", categorySlug).maybeSingle(),
+      ]);
+      if (!cat) {
+        view.innerHTML = `<div class="empty">Category not found.</div>`;
+        return;
+      }
+      $("crumb").innerHTML = `<b>${escapeHtml(rest?.name ?? "")}</b> · ${escapeHtml(cat.name)}`;
+
+      view.innerHTML = `
+        <div class="item-head">
+          <div>Item</div><div>Have</div><div>Must have</div><div>Order</div>
+        </div>
+        <div class="item-rows" id="item-rows"><div class="empty">Loading…</div></div>`;
+      const rows = $("item-rows");
+
+      const { data: items, error } = await sb
+        .from("items")
+        .select("id, name, unit, stock(have, must_have, to_order)")
+        .eq("category_id", cat.id)
+        .order("sort_order")
+        .order("name");
+      if (error) { rows.innerHTML = `<div class="empty">${error.message}</div>`; return; }
+
+      if (!items.length) {
+        rows.innerHTML = `<div class="empty">No items yet. Tap <b>Edit</b> to add some.</div>` + addRowHtml();
+        $("footer-meta").textContent = "0 items";
+      } else {
+        rows.innerHTML = items.map(renderItemRow).join("") + addRowHtml();
+        items.forEach(wireItemRow);
+        $("footer-meta").textContent = `${items.length} item${items.length === 1 ? "" : "s"}`;
+      }
+      wireAddRow(cat.id);
+
+      // Realtime: any stock row change for items in this category, re-paint that row
+      unsubscribe();
+      const itemIds = new Set(items.map((i) => i.id));
+      stockChannel = sb.channel("stock_room_" + cat.id)
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "stock" }, (payload) => {
+          if (!itemIds.has(payload.new.item_id)) return;
+          updateRowFromRemote(payload.new);
+        })
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "stock" }, (payload) => {
+          if (!itemIds.has(payload.new.item_id)) return;
+          updateRowFromRemote(payload.new);
+        })
+        .subscribe((status) => setConn(status === "SUBSCRIBED"));
+    }
+
+    function renderItemRow(it) {
+      const stock = it.stock?.[0] ?? it.stock ?? {};
+      const have = stock.have;
+      const must = stock.must_have;
+      const override = stock.to_order;
+      const calc = Math.max(0, (toNum(must) ?? 0) - (toNum(have) ?? 0));
+      const resolved = override != null ? Number(override) : calc;
+      const orderClass = orderClassFor(override, resolved);
+      return `
+        <div class="item-row" data-id="${it.id}" data-name="${escapeHtml(it.name)}">
+          <div class="item-name">
+            ${escapeHtml(it.name)}${it.unit ? `<span class="item-unit">${escapeHtml(it.unit)}</span>` : ""}
+          </div>
+          <input class="num-input have" inputmode="decimal" type="text"
+                 data-field="have" value="${have == null ? "" : have}" />
+          <input class="num-input must" inputmode="decimal" type="text"
+                 data-field="must_have" value="${must == null ? "" : must}" />
+          <div class="order-cell">
+            <input class="${orderClass}" inputmode="decimal" type="text"
+                   data-field="to_order" value="${fmtNum(resolved)}" data-calc="${calc}" />
+            <button class="order-clear" title="Use auto" type="button">×</button>
+          </div>
+          <button class="item-delete" title="Delete item" type="button">×</button>
+        </div>`;
+    }
+
+    function addRowHtml() {
+      return `
+        <div class="item-add" id="item-add">
+          <input class="add-name" type="text" placeholder="New item name" maxlength="120" />
+          <input class="add-unit" type="text" placeholder="unit" maxlength="20" />
+          <button class="add-btn" type="button">+ ADD</button>
+        </div>`;
+    }
+
+    function orderClassFor(override, resolved) {
+      const cls = ["num-input", "order"];
+      if (override != null) cls.push("override");
+      else if (Number(resolved) === 0) cls.push("zero");
+      return cls.join(" ");
+    }
+
+    function wireItemRow(it) {
+      const row = view.querySelector(`.item-row[data-id="${it.id}"]`);
+      if (!row) return;
+      row.querySelectorAll(".num-input").forEach((inp) => {
+        inp.addEventListener("input", () => onInput(row, inp));
+        inp.addEventListener("blur",  () => commit(row, inp));
+        inp.addEventListener("keydown", (e) => { if (e.key === "Enter") inp.blur(); });
+      });
+      const clearBtn = row.querySelector(".order-clear");
+      if (clearBtn) clearBtn.addEventListener("click", () => {
+        const ord = row.querySelector(".num-input.order");
+        ord.value = "";
+        commit(row, ord);
+      });
+      const delBtn = row.querySelector(".item-delete");
+      if (delBtn) delBtn.addEventListener("click", async () => {
+        if (!adminPin) { openPinModal(); return; }
+        const name = row.dataset.name || "this item";
+        if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
+        delBtn.disabled = true;
+        const { error } = await sb.rpc("admin_delete_item", {
+          p_pin: adminPin, p_item_id: it.id,
+        });
+        if (error) {
+          handleAdminError(error);
+          delBtn.disabled = false;
+          return;
+        }
+        row.remove();
+        const remaining = view.querySelectorAll(".item-row").length;
+        $("footer-meta").textContent = `${remaining} item${remaining === 1 ? "" : "s"}`;
+      });
+    }
+
+    function wireAddRow(categoryId) {
+      const form = $("item-add");
+      if (!form) return;
+      const nameI = form.querySelector(".add-name");
+      const unitI = form.querySelector(".add-unit");
+      const btn   = form.querySelector(".add-btn");
+      const submit = async () => {
+        if (!adminPin) { openPinModal(); return; }
+        const name = nameI.value.trim();
+        const unit = unitI.value.trim() || null;
+        if (!name) { nameI.focus(); return; }
+        btn.disabled = true;
+        const { r } = params();
+        const restaurantId = r || cfg.DEFAULT_RESTAURANT;
+        const { data: newId, error } = await sb.rpc("admin_add_item", {
+          p_pin: adminPin,
+          p_restaurant_id: restaurantId,
+          p_category_id: categoryId,
+          p_name: name,
+          p_unit: unit,
+          p_sort_order: 999,
+        });
+        if (error) { btn.disabled = false; handleAdminError(error); return; }
+        const { data: row, error: fetchErr } = await sb.from("items")
+          .select("id, name, unit, stock(have, must_have, to_order)")
+          .eq("id", newId)
+          .single();
+        btn.disabled = false;
+        if (fetchErr) { alert("Item added but couldn't load it: " + fetchErr.message); return; }
+        const tmp = document.createElement("div");
+        tmp.innerHTML = renderItemRow(row);
+        form.insertAdjacentElement("beforebegin", tmp.firstElementChild);
+        wireItemRow(row);
+        nameI.value = "";
+        unitI.value = "";
+        nameI.focus();
+        const remaining = view.querySelectorAll(".item-row").length;
+        $("footer-meta").textContent = `${remaining} item${remaining === 1 ? "" : "s"}`;
+      };
+      btn.addEventListener("click", submit);
+      [nameI, unitI].forEach((i) => i.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") submit();
+      }));
+    }
+
+    // Track in-flight saves so realtime echoes don't clobber user typing
+    const pendingSaves = new Map(); // item_id -> Set<field>
+
+    function onInput(row, inp) {
+      inp.classList.remove("saved");
+    }
+
+    async function commit(row, inp) {
+      const id    = row.dataset.id;
+      const field = inp.dataset.field;
+      const raw   = inp.value.trim();
+      const num   = raw === "" ? null : Number(raw);
+      if (raw !== "" && !Number.isFinite(num)) {
+        inp.value = "";
+      }
+      let value = raw === "" ? null : num;
+
+      // Order field: treat "matches calc" as "still auto" — don't save override.
+      if (field === "to_order") {
+        const calc = Number(inp.dataset.calc ?? 0);
+        if (value == null || value === calc) value = null;
+      }
+
+      const pending = pendingSaves.get(id) ?? new Set();
+      pending.add(field);
+      pendingSaves.set(id, pending);
+
+      inp.classList.add("saving");
+      inp.classList.remove("saved");
+      const { error } = await sb.from("stock")
+        .upsert({ item_id: id, [field]: value }, { onConflict: "item_id" });
+      inp.classList.remove("saving");
+
+      if (error) {
+        inp.style.borderColor = "#dc2626";
+        $("footer-meta").textContent = "Save failed: " + error.message;
+        setTimeout(() => { inp.style.borderColor = ""; }, 2000);
+      } else {
+        inp.classList.add("saved");
+        setTimeout(() => inp.classList.remove("saved"), 1200);
+        if (field === "have" || field === "must_have" || field === "to_order") {
+          refreshOrderDisplay(row);
+        }
+        $("footer-meta").textContent = "Saved " + new Date().toLocaleTimeString();
+      }
+      const p2 = pendingSaves.get(id);
+      if (p2) { p2.delete(field); if (p2.size === 0) pendingSaves.delete(id); }
+    }
+
+    // Repaint the order cell from current have / must / override state.
+    // Does NOT touch the field if it's currently focused (user is editing it).
+    function refreshOrderDisplay(row) {
+      const haveV = toNum(row.querySelector(".have").value);
+      const mustV = toNum(row.querySelector(".must").value);
+      const calc  = Math.max(0, (mustV ?? 0) - (haveV ?? 0));
+      const ord   = row.querySelector(".order");
+      ord.dataset.calc = String(calc);
+      if (document.activeElement === ord) return;
+
+      const isOverride = ord.classList.contains("override");
+      if (!isOverride) {
+        ord.value = fmtNum(calc);
+        ord.classList.toggle("zero", calc === 0);
+      }
+    }
+
+    function updateRowFromRemote(stock) {
+      const row = view.querySelector(`.item-row[data-id="${stock.item_id}"]`);
+      if (!row) return;
+      const pending = pendingSaves.get(stock.item_id);
+      const setRaw = (field, val) => {
+        if (pending && pending.has(field)) return;
+        const inp = row.querySelector(`[data-field="${field}"]`);
+        if (!inp || document.activeElement === inp) return;
+        const next = val == null ? "" : String(val);
+        if (inp.value !== next) inp.value = next;
+      };
+      setRaw("have", stock.have);
+      setRaw("must_have", stock.must_have);
+
+      // Order is derived: override (if any) or have/must calc.
+      const ord = row.querySelector(".order");
+      if (pending && pending.has("to_order")) return;
+      if (document.activeElement === ord)      return;
+
+      const have = toNum(row.querySelector(".have").value);
+      const must = toNum(row.querySelector(".must").value);
+      const calc = Math.max(0, (must ?? 0) - (have ?? 0));
+      ord.dataset.calc = String(calc);
+      const override = stock.to_order;
+      const resolved = override != null ? Number(override) : calc;
+      ord.value = fmtNum(resolved);
+      ord.classList.toggle("override", override != null);
+      ord.classList.toggle("zero", override == null && calc === 0);
+    }
+
+    // ============= Helpers =============
+    function toNum(v, fallback = 0) {
+      if (v == null || v === "") return fallback;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : fallback;
+    }
+    function fmtNum(n) { return (n % 1 === 0) ? String(n) : Number(n).toFixed(1); }
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+      }[c]));
+    }
+
+    // ============= Boot =============
+    function render() {
+      unsubscribe();
+      let { r, c } = params();
+      if (!r && cfg.DEFAULT_RESTAURANT) r = cfg.DEFAULT_RESTAURANT;
+      if (!r)      return renderRestaurants();
+      if (!c)      return renderCategories(r);
+      return renderItems(r, c);
+    }
+
+    render();
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  })();
+  </script>
+</body>
+</html>

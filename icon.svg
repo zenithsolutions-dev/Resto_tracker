@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0a0a0a"/>
+  <!-- clipboard body -->
+  <rect x="116" y="116" width="280" height="320" rx="24" fill="#16a34a"/>
+  <!-- clipboard clip -->
+  <rect x="196" y="88"  width="120" height="64" rx="16" fill="#15803d"/>
+  <!-- list lines -->
+  <rect x="156" y="200" width="200" height="14" rx="7" fill="#dcfce7"/>
+  <rect x="156" y="244" width="160" height="14" rx="7" fill="#dcfce7"/>
+  <rect x="156" y="288" width="200" height="14" rx="7" fill="#dcfce7"/>
+  <rect x="156" y="332" width="120" height="14" rx="7" fill="#dcfce7"/>
+  <rect x="156" y="376" width="180" height="14" rx="7" fill="#dcfce7"/>
+</svg>
