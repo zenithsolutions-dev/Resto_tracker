@@ -653,7 +653,9 @@
 
     // ============= Item list (have / must_have / order) =============
     let stockChannel = null;
+    let reloadStock = null; // re-reads the open category; null when none is open
     function unsubscribe() {
+      reloadStock = null;
       if (stockChannel) { sb.removeChannel(stockChannel); stockChannel = null; }
       setConn(false);
     }
@@ -700,6 +702,13 @@
       // Realtime: any stock row change for items in this category, re-paint that row
       unsubscribe();
       const itemIds = new Set(items.map((i) => i.id));
+      reloadStock = async () => {
+        const { data } = await sb.from("items")
+          .select("id, stock(have, must_have, to_order)")
+          .eq("category_id", cat.id);
+        (data ?? []).forEach((it) =>
+          updateRowFromRemote({ item_id: it.id, ...(it.stock?.[0] ?? it.stock) }));
+      };
       stockChannel = sb.channel("stock_room_" + cat.id)
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "stock" }, (payload) => {
           if (!itemIds.has(payload.new.item_id)) return;
@@ -709,7 +718,11 @@
           if (!itemIds.has(payload.new.item_id)) return;
           updateRowFromRemote(payload.new);
         })
-        .subscribe((status) => setConn(status === "SUBSCRIBED"));
+        .subscribe((status) => {
+          setConn(status === "SUBSCRIBED");
+          // Changes made while disconnected are never replayed: read them again.
+          if (status === "SUBSCRIBED") reloadStock?.();
+        });
     }
 
     function renderItemRow(it) {
@@ -836,17 +849,32 @@
     // Track in-flight saves so realtime echoes don't clobber user typing
     const pendingSaves = new Map(); // item_id -> Set<field>
 
+    // defaultValue holds what the database has, so value !== defaultValue
+    // means someone is typing. Never replace what they typed.
+    function showSaved(inp, text) {
+      const typing = inp.value !== inp.defaultValue;
+      inp.defaultValue = text;
+      if (!typing) inp.value = text;
+    }
+
     function onInput(row, inp) {
       inp.classList.remove("saved");
     }
 
     async function commit(row, inp) {
+      // Leaving a field untouched must not write: it would put this tablet's
+      // copy over a count another tablet just saved.
+      const typed = inp.value;
+      if (typed === inp.defaultValue) return;
+
       const id    = row.dataset.id;
       const field = inp.dataset.field;
       const raw   = inp.value.trim();
       const num   = raw === "" ? null : Number(raw);
       if (raw !== "" && !Number.isFinite(num)) {
-        inp.value = "";
+        inp.value = inp.defaultValue;
+        $("footer-meta").textContent = `"${raw}" is not a number`;
+        return;
       }
       let value = raw === "" ? null : num;
 
@@ -871,6 +899,11 @@
         $("footer-meta").textContent = "Save failed: " + error.message;
         setTimeout(() => { inp.style.borderColor = ""; }, 2000);
       } else {
+        inp.defaultValue = typed;
+        if (field === "to_order") {
+          inp.classList.toggle("override", value != null);
+          inp.classList.remove("zero");
+        }
         inp.classList.add("saved");
         setTimeout(() => inp.classList.remove("saved"), 1200);
         if (field === "have" || field === "must_have" || field === "to_order") {
@@ -883,18 +916,17 @@
     }
 
     // Repaint the order cell from current have / must / override state.
-    // Does NOT touch the field if it's currently focused (user is editing it).
+    // Does NOT touch the field while the user is typing in it.
     function refreshOrderDisplay(row) {
       const haveV = toNum(row.querySelector(".have").value);
       const mustV = toNum(row.querySelector(".must").value);
       const calc  = Math.max(0, (mustV ?? 0) - (haveV ?? 0));
       const ord   = row.querySelector(".order");
       ord.dataset.calc = String(calc);
-      if (document.activeElement === ord) return;
 
       const isOverride = ord.classList.contains("override");
       if (!isOverride) {
-        ord.value = fmtNum(calc);
+        showSaved(ord, fmtNum(calc));
         ord.classList.toggle("zero", calc === 0);
       }
     }
@@ -906,9 +938,7 @@
       const setRaw = (field, val) => {
         if (pending && pending.has(field)) return;
         const inp = row.querySelector(`[data-field="${field}"]`);
-        if (!inp || document.activeElement === inp) return;
-        const next = val == null ? "" : String(val);
-        if (inp.value !== next) inp.value = next;
+        if (inp) showSaved(inp, val == null ? "" : String(val));
       };
       setRaw("have", stock.have);
       setRaw("must_have", stock.must_have);
@@ -916,7 +946,6 @@
       // Order is derived: override (if any) or have/must calc.
       const ord = row.querySelector(".order");
       if (pending && pending.has("to_order")) return;
-      if (document.activeElement === ord)      return;
 
       const have = toNum(row.querySelector(".have").value);
       const must = toNum(row.querySelector(".must").value);
@@ -924,7 +953,7 @@
       ord.dataset.calc = String(calc);
       const override = stock.to_order;
       const resolved = override != null ? Number(override) : calc;
-      ord.value = fmtNum(resolved);
+      showSaved(ord, fmtNum(resolved));
       ord.classList.toggle("override", override != null);
       ord.classList.toggle("zero", override == null && calc === 0);
     }
@@ -953,6 +982,7 @@
     }
 
     render();
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) reloadStock?.(); });
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
