@@ -16,12 +16,14 @@ update on another in under a second.
   inventory counts from any tablet, no PIN needed. This is what staff do daily.
 - **Add / delete items** — gated by an admin PIN (default `1234`, change it).
   Tapping **Edit** in the header prompts for the PIN; once entered it's
-  cached for the browser tab.
+  cached for the browser tab. After 10 wrong PINs, every PIN is refused for up
+  to 15 minutes; counting still works.
 
 Change the PIN any time:
 ```sql
 update app_settings set value = '5678' where key = 'admin_pin';
 ```
+Use 8 digits: the default is public in this repo.
 
 Counts being open is intentional (zero-friction kitchen flow). If you want
 to lock everything down, enable [Vercel Deployment Protection][dp] on top.
@@ -126,4 +128,6 @@ or visit `?r=als-drivein` directly.
 - `index.html` — single-page app: router (`?r=...&c=...`), three views, realtime
 - `config.js` — Supabase URL + anon key + default restaurant
 - `supabase-schema.sql` — tables, RLS, triggers, realtime, seed
+- `supabase-migrate-lock-stock-and-pin.sql` — run once on a database made before it
+- `test-db-rules.sql` — checks both rules on a throwaway local Postgres
 - `manifest.json`, `sw.js`, `icon.svg` — PWA shell
