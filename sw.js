@@ -1,7 +1,7 @@
 // Minimal service worker so the PWA is installable and works offline-shell.
 // Bump CACHE_VERSION when shipping a new UI to force tablets to reload.
 
-const CACHE_VERSION = "resto-tracker-v3";
+const CACHE_VERSION = "resto-tracker-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
