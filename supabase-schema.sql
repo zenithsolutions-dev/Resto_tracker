@@ -98,7 +98,6 @@ drop policy if exists "open_restaurants"  on restaurants;
 drop policy if exists "open_categories"   on categories;
 drop policy if exists "open_items"        on items;
 drop policy if exists "items_read"        on items;
-drop policy if exists "open_stock"        on stock;
 
 -- Reads: anyone with the anon key can browse the catalog.
 create policy "read_restaurants" on restaurants
@@ -108,9 +107,18 @@ create policy "read_categories"  on categories
 create policy "read_items"       on items
   for select to anon, authenticated using (true);
 
--- Counts (stock) stay fully open so staff can update from any tablet.
-create policy "open_stock" on stock
-  for all to anon, authenticated using (true) with check (true);
+-- Counts (stock) stay open so staff can update from any tablet, but only the
+-- PIN-gated delete of an item can remove a row.
+drop policy if exists "open_stock"  on stock;
+drop policy if exists "read_stock"  on stock;
+drop policy if exists "add_stock"   on stock;
+drop policy if exists "count_stock" on stock;
+create policy "read_stock"  on stock
+  for select to anon, authenticated using (true);
+create policy "add_stock"   on stock
+  for insert to anon, authenticated with check (true);
+create policy "count_stock" on stock
+  for update to anon, authenticated using (true) with check (true);
 
 -- app_settings has NO policy → the PIN is never exposed via PostgREST.
 -- The verify_pin RPC (SECURITY DEFINER) is the only way to check it.
@@ -119,12 +127,36 @@ create policy "open_stock" on stock
 -- ---------------------------------------------------------------------
 -- 4) PIN-gated admin RPCs (insert / delete items)
 -- ---------------------------------------------------------------------
+-- Wrong tries are counted in sequences because a sequence is not rolled back
+-- when the admin functions raise 'Invalid PIN'.
+-- shortcut: one limit for everyone, so anyone with the link can block adding and
+-- deleting items for up to 15 minutes; count per person if staff get accounts.
+create sequence if not exists pin_window minvalue 0 start 0;
+create sequence if not exists pin_fails  minvalue 0 start 0;
+revoke all on sequence pin_window, pin_fails from public, anon, authenticated;
+
 create or replace function verify_pin(p_pin text) returns boolean
-language sql stable security definer set search_path = public
+language plpgsql volatile security definer set search_path = public
 as $$
-  select exists(
-    select 1 from app_settings where key = 'admin_pin' and value = p_pin
-  );
+declare
+  v_window bigint := extract(epoch from now())::bigint / 900;  -- 15 minutes
+  v_pin    text;
+begin
+  -- The row lock makes tries wait for each other, so none slips past the limit.
+  select value into v_pin from app_settings where key = 'admin_pin' for update;
+  if (select last_value from pin_window) <> v_window then
+    perform setval('pin_window', v_window);
+    perform setval('pin_fails', 0);
+  end if;
+  if (select last_value from pin_fails) >= 10 then
+    raise exception 'Too many wrong PINs. Try again in 15 minutes.';
+  end if;
+  if v_pin = p_pin then
+    return true;
+  end if;
+  perform nextval('pin_fails');
+  return false;
+end;
 $$;
 
 create or replace function admin_add_item(
